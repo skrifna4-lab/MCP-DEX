@@ -47,6 +47,8 @@ test('MCP crea sesión, entrega Luau y recibe una respuesta aislada', { timeout:
     const ui = await fetch(`${base}/ui`);
     assert.equal(ui.status, 200);
     assert.match(await ui.text(), /Conecta una sesión/);
+    const uiScript = await fetch(`${base}/ui/app.js`);
+    assert.match(await uiScript.text(), /mcp_servers\.iy_dex_sessions/);
     assert.match(ui.headers.get('content-security-policy'), /script-src 'self'/);
     const anonymous = await fetch(`${base}/api/sessions`);
     assert.equal(anonymous.status, 401);

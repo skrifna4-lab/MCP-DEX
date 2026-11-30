@@ -1,6 +1,14 @@
 const $ = id => document.getElementById(id);
 let token = '';
 let currentLoader = '';
+const aiConfig = `[mcp_servers.executor_local]
+command = "python"
+args = ["<RUTA_ABSOLUTA_MCP_XENO>/server/mcp_server.py"]
+
+[mcp_servers.iy_dex_sessions]
+url = "${location.origin}/mcp"
+bearer_token_env_var = "ROBLOX_MCP_TOKEN"`;
+$('ai-config').textContent = aiConfig;
 
 function status(id, message, error = false) {
   const element = $(id);
@@ -79,6 +87,11 @@ $('session-form').addEventListener('submit', async event => {
 
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(currentLoader); status('session-status', 'Código copiado.'); }
+  catch { status('session-status', 'No se pudo copiar; selecciona el texto manualmente.', true); }
+});
+
+$('copy-ai').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(aiConfig); status('session-status', 'Configuración de IA copiada.'); }
   catch { status('session-status', 'No se pudo copiar; selecciona el texto manualmente.', true); }
 });
 

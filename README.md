@@ -17,6 +17,7 @@ Servidor MCP por sesiones para Roblox con Infinite Yield y Dex++. Es independien
 2. Para Node, desde `server/` ejecuta `npm ci`, `npm run build:client` y `npm start` con las variables cargadas. Para Docker, construye con **la raíz de este repositorio** como contexto y su `Dockerfile`; la imagen compila el cliente durante `npm test`.
 3. En tu plataforma de despliegue, conecta el dominio HTTPS a la aplicación en el puerto interno `3000`. Configura `PUBLIC_URL=https://<TU_DOMINIO>`, `BIND=0.0.0.0`, `PORT=3000`, `SESSION_FILE=/data/sessions.json`, un volumen en `/data` y una réplica. El código no compra ni crea dominios.
 4. Comprueba `https://<TU_DOMINIO>/health`. Configura la IA con `client/codex.toml.example`, sustituye el dominio y guarda el mismo secreto en la variable local `ROBLOX_MCP_TOKEN`.
+   Para Codex, Claude Code, Gemini CLI y el uso simultáneo con Xeno, sigue [la guía del cliente IA](client/CONEXION-IA.md).
 5. Abre `https://<TU_DOMINIO>/ui`, introduce tu `MCP_TOKEN`, elige un nombre de sesión y pulsa **Generar código**. Copia el cargador corto al ejecutor Roblox y ejecútalo una vez. El cliente Luau completo se descarga del servidor. También puedes pedir a la IA que pregunte el nombre y llame `session_create({id: "mi_sesion"})`; ambos caminos crean el mismo tipo de sesión.
 6. Consulta `session_status({sessionId: "mi_sesion"})` hasta ver `connected: true` y prueba `execute_luau` con un código inocuo que devuelva un valor.
 
