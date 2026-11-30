@@ -2,6 +2,8 @@
 
 El cliente MCP es Codex, Claude Code, Gemini CLI u otra IA compatible. Se conecta por HTTPS a `https://<TU_DOMINIO>/mcp` usando `MCP_TOKEN` como token Bearer. El código Luau generado en `/ui` es **otro cliente**: conecta Roblox con el servidor. La IA solo podrá ejecutar herramientas sobre una sesión cuando ese Luau esté activo.
 
+La skill instalable está en `client/skills/mcp-dex/SKILL.md`. Enseña el flujo de sesión y la diferencia entre token y cargador; no reemplaza la conexión MCP.
+
 ## Codex
 
 Copia el bloque de `codex.toml.example` a tu configuración de Codex y cambia el dominio. Define la variable privada `ROBLOX_MCP_TOKEN` con el mismo valor que `MCP_TOKEN` del servidor. Reinicia Codex para que lea la variable y descubra las herramientas. Comprueba `session_list`, crea una sesión con `session_create` y verifica `session_status` después de ejecutar el cargador en Roblox.

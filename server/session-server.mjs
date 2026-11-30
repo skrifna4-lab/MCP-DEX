@@ -54,7 +54,7 @@ function registerRemote(server, name, description, schema, op) {
 const handler = createMcpHandler(() => {
   const server = new McpServer({ name: 'iy-dex-sessions', version: '2.0.0' });
   server.registerTool('session_create', {
-    description: 'Pide primero a la persona un nombre para su sesión. Crea una sesión aislada con ese ID y devuelve el cargador Luau corto listo para pegar en Roblox; la clave privada se genera automáticamente.',
+    description: 'Pide primero a la persona un nombre para su sesión. Crea una sesión aislada y entrega al usuario todo el campo loader para ejecutar en Roblox. La clave privada se genera automáticamente; no pidas el MCP_TOKEN por chat.',
     inputSchema: z.object({ id: z.string().min(1), expectedUserId: z.number().int().positive().optional() })
   }, safeTool(({ id, expectedUserId }) => store.create(id, expectedUserId)));
   server.registerTool('session_list', {

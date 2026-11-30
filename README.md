@@ -23,6 +23,12 @@ Servidor MCP por sesiones para Roblox con Infinite Yield y Dex++. Es independien
 
 La página `/ui` conserva el token solo en la memoria de la pestaña y lo envía en la cabecera `Authorization`; al recargarla tendrás que introducirlo de nuevo. Muestra sesiones existentes y permite recuperar su cargador privado. No compartas la pantalla mientras se ve el código. `/health` es una comprobación pública; `/mcp` es para clientes MCP y requiere el token.
 
+## Flujo completo desde la IA
+
+La IA se conecta a `/mcp` con un token guardado en su configuración privada. La [skill MCP-DEX](client/skills/mcp-dex/SKILL.md) le indica que pregunte el nombre de sesión, llame `session_create` y entregue **todo** el campo `loader`. Copia la carpeta `client/skills/mcp-dex/` a la carpeta de skills de tu cliente (por ejemplo, `.agents/skills/` en Codex o `.claude/skills/` en Claude Code); Gemini CLI puede instalarla desde un directorio local. La skill no sustituye la conexión MCP descrita en [la guía de cliente](client/CONEXION-IA.md).
+
+El usuario ejecuta el cargador completo en su ejecutor Roblox; el enlace del cargador descarga el cliente Luau con Dex++ e Infinite Yield. Ese cliente envía su identidad con `/hello`, consulta tareas periódicamente y devuelve resultados. La IA consulta `session_status` y, cuando `connected` es verdadero, usa herramientas como `search_instances`, `dex_load`, `iy_list_commands` y `execute_luau`. El usuario **no debe pasarle el `MCP_TOKEN` por chat**: ese secreto configura la conexión de la IA, mientras que el `loader` es el código que se ejecuta en Roblox.
+
 El cargador generado tiene este formato (la clave real la crea el servidor):
 
 ```lua
