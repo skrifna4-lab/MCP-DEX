@@ -1,0 +1,17 @@
+**/node_modules
+**/.git
+**/__pycache__
+**/config.json
+**/roblox_client.lua
+**/link_comando.txt
+**/tunnel.yml
+**/*.log
+**/private
+**/_privado
+**/client_bundle.lua
+**/*.exe
+**/*.dll
+**/.env
+**/.env.*
+!**/.env.example
+**/sessions.json

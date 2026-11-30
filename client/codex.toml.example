@@ -1,0 +1,3 @@
+[mcp_servers.iy_dex_sessions]
+url = "https://<TU_DOMINIO>/mcp"
+bearer_token_env_var = "ROBLOX_MCP_TOKEN"
