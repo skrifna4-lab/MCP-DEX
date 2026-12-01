@@ -393,7 +393,11 @@ operations.set_attribute = function(a)
     return {instance = objectInfo(obj), name = a.name, value = serialize(obj:GetAttribute(a.name))}
 end
 operations.dex_load = function()
-    if sharedEnv.DEX_MCP_API then return {loaded = true, alreadyLoaded = true} end
+    local existing = sharedEnv.DEX_MCP_API
+    if existing then
+        if type(existing.SetMainGuiOpen) == "function" then existing.SetMainGuiOpen(true) end
+        return {loaded = true, alreadyLoaded = true, open = existing.MainGuiOpen == true}
+    end
     sharedEnv.DEX_MCP_MODULE_FETCH = function(name)
         if not string.match(name, "^[A-Za-z]+$") then error("Nombre de módulo inválido") end
         if state.monitorLabel then monitorLabel("Dex++: cargando " .. name) end
@@ -410,7 +414,9 @@ operations.dex_load = function()
     task.wait()
     chunk()
     if state.monitorLabel then monitorLabel("Dex++ cargado") end
-    return {loaded = sharedEnv.DEX_MCP_API ~= nil}
+    local dex = sharedEnv.DEX_MCP_API
+    if dex and type(dex.SetMainGuiOpen) == "function" then dex.SetMainGuiOpen(true) end
+    return {loaded = dex ~= nil, open = dex and dex.MainGuiOpen == true or false}
 end
 operations.dex_selection = function()
     local explorer = requireDex()
