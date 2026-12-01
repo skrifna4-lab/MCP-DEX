@@ -123,6 +123,10 @@ test('MCP crea sesión, entrega Luau y recibe una respuesta aislada', { timeout:
     const dexCode = (await dexSource.json()).source;
     assert.match(dexCode, /EmbeddedModules/);
     assert.match(dexCode, /DEX_MCP_API = Main/);
+    assert.ok(dexCode.length < 180000, 'el núcleo Dex++ debe cargarse sin los módulos grandes');
+    const libSource = await fetch(`${base}/bridge/pepito/dex-module/Lib`, { headers: bridgeHeaders });
+    assert.equal(libSource.status, 200);
+    assert.match((await libSource.json()).source, /Lib Module/);
     const call = postMcp(4, 'tools/call', {
       name: 'execute_luau', arguments: { sessionId: 'pepito', code: 'return 7' }
     });

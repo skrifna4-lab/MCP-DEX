@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
@@ -18,6 +18,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT i
 
 const bundle = readFileSync(join(here, 'client_bundle.lua'), 'utf8');
 const dexBundle = readFileSync(join(here, 'dex_bundle.lua'), 'utf8');
+const moduleDirectory = join(here, '..', 'client', 'roblox', 'DexPlusPlus', 'modules');
+const dexModules = new Map(readdirSync(moduleDirectory).filter(file => /^[A-Za-z]+\.lua$/.test(file) && file !== 'Explorer.lua')
+  .map(file => [file.slice(0, -4), readFileSync(join(moduleDirectory, file), 'utf8')]));
 const uiHtml = readFileSync(join(here, 'web', 'index.html'));
 const uiCss = readFileSync(join(here, 'web', 'style.css'));
 const uiJs = readFileSync(join(here, 'web', 'app.js'));
@@ -177,7 +180,7 @@ const httpServer = createServer(async (req, res) => {
         'Content-Length': Buffer.byteLength(client) });
       return res.end(client);
     }
-    const bridge = /^\/bridge\/([a-z0-9][a-z0-9_-]{0,31})\/(hello|next|result|dex-source)$/.exec(pathname);
+    const bridge = /^\/bridge\/([a-z0-9][a-z0-9_-]{0,31})\/(hello|next|result|dex-source|dex-module\/[A-Za-z]+)$/.exec(pathname);
     if (bridge) {
       const session = store.get(bridge[1]);
       if (!session) return sendJson(res, 410, { error: 'Sesión cerrada o inexistente' });
@@ -191,6 +194,10 @@ const httpServer = createServer(async (req, res) => {
       if (!session.info) return sendJson(res, 403, { error: 'Primero identifica el cliente con /hello' });
       if (bridge[2] === 'dex-source' && req.method === 'GET')
         return sendJson(res, 200, { source: dexBundle });
+      if (bridge[2].startsWith('dex-module/') && req.method === 'GET') {
+        const source = dexModules.get(bridge[2].slice('dex-module/'.length));
+        return source ? sendJson(res, 200, { source }) : sendJson(res, 404, { error: 'Módulo desconocido' });
+      }
       if (bridge[2] === 'next' && req.method === 'GET') {
         const finish = store.poll(session, item => sendJson(res, 200, item));
         if (finish) res.on('close', () => finish({}));

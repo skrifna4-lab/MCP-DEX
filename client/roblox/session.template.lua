@@ -394,11 +394,22 @@ operations.set_attribute = function(a)
 end
 operations.dex_load = function()
     if sharedEnv.DEX_MCP_API then return {loaded = true, alreadyLoaded = true} end
+    sharedEnv.DEX_MCP_MODULE_FETCH = function(name)
+        if not string.match(name, "^[A-Za-z]+$") then error("Nombre de módulo inválido") end
+        if state.monitorLabel then monitorLabel("Dex++: cargando " .. name) end
+        local response = httpJson("GET", "/bridge/" .. SESSION_ID .. "/dex-module/" .. name)
+        if type(response.source) ~= "string" then error("Falta el módulo Dex++ " .. name) end
+        return response.source
+    end
+    if state.monitorLabel then monitorLabel("Dex++: cargando núcleo") end
     local source = httpJson("GET", "/bridge/" .. SESSION_ID .. "/dex-source").source
     if type(source) ~= "string" then error("El servidor no devolvió el código Dex++") end
+    task.wait()
     local chunk, compileError = loadstring(source)
     if not chunk then error("Dex++ no compiló: " .. tostring(compileError)) end
+    task.wait()
     chunk()
+    if state.monitorLabel then monitorLabel("Dex++ cargado") end
     return {loaded = sharedEnv.DEX_MCP_API ~= nil}
 end
 operations.dex_selection = function()
