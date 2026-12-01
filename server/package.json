@@ -1,5 +1,5 @@
 {
-  "name": "iy-dex-mcp-bridge",
+  "name": "mcp-dex-bridge",
   "version": "1.0.0",
   "private": true,
   "type": "module",

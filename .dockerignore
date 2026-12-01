@@ -9,6 +9,7 @@
 **/private
 **/_privado
 **/client_bundle.lua
+**/dex_bundle.lua
 **/*.exe
 **/*.dll
 **/.env

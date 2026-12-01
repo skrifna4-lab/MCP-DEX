@@ -17,6 +17,7 @@ if (mcpToken.length < 32) throw new Error('MCP_TOKEN debe contener al menos 32 c
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT inválido');
 
 const bundle = readFileSync(join(here, 'client_bundle.lua'), 'utf8');
+const dexBundle = readFileSync(join(here, 'dex_bundle.lua'), 'utf8');
 const uiHtml = readFileSync(join(here, 'web', 'index.html'));
 const uiCss = readFileSync(join(here, 'web', 'style.css'));
 const uiJs = readFileSync(join(here, 'web', 'app.js'));
@@ -39,11 +40,6 @@ function safeTool(work) {
   };
 }
 
-const commandDocs = [];
-const iySource = readFileSync(join(here, '..', 'client', 'roblox', 'InfiniteYield.lua'), 'utf8');
-const docPattern = /CMDs\[#CMDs \+ 1\] = \{NAME = '([^']*)', DESC = '([^']*)'\}/g;
-for (const match of iySource.matchAll(docPattern)) commandDocs.push({ syntax: match[1], description: match[2] });
-
 function registerRemote(server, name, description, schema, op) {
   server.registerTool(name, {
     description,
@@ -52,7 +48,7 @@ function registerRemote(server, name, description, schema, op) {
 }
 
 const handler = createMcpHandler(() => {
-  const server = new McpServer({ name: 'iy-dex-sessions', version: '2.0.0' });
+  const server = new McpServer({ name: 'dex-sessions', version: '3.0.0' });
   server.registerTool('session_create', {
     description: 'Pide primero a la persona un nombre para su sesión. Crea una sesión aislada y entrega al usuario todo el campo loader para ejecutar en Roblox. La clave privada se genera automáticamente; no pidas el MCP_TOKEN por chat.',
     inputSchema: z.object({ id: z.string().min(1), expectedUserId: z.number().int().positive().optional() })
@@ -72,19 +68,17 @@ const handler = createMcpHandler(() => {
   server.registerTool('session_close', {
     description: 'Cierra una sesión y revoca sus claves.', inputSchema: z.object({ sessionId: z.string().min(1) })
   }, safeTool(({ sessionId }) => store.close(sessionId)));
-  server.registerTool('iy_search_docs', {
-    description: 'Busca documentación de comandos de Infinite Yield sin conectar Roblox.',
-    inputSchema: z.object({ query: z.string().default(''), limit: z.number().int().min(1).max(100).default(30) })
-  }, safeTool(({ query, limit }) => {
-    const matches = commandDocs.filter(row => (row.syntax + ' ' + row.description).toLowerCase().includes(query.toLowerCase()));
-    return { total: matches.length, commands: matches.slice(0, limit) };
-  }));
-  registerRemote(server, 'iy_list_commands', 'Lista comandos realmente cargados en Infinite Yield.',
-    z.object({ query: z.string().default(''), offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(200).default(50) }), 'iy_list');
-  registerRemote(server, 'iy_run_command', 'Encola una cadena en Infinite Yield. Verifica luego su efecto.',
-    z.object({ command: z.string().min(1) }), 'iy_run');
-  registerRemote(server, 'iy_run_single', 'Ejecuta un comando individual de Infinite Yield.',
-    z.object({ name: z.string().min(1), args: z.array(z.string()).default([]) }), 'iy_run_sync');
+  registerRemote(server, 'monitor_start', 'Inicia en Roblox una cuenta atrás visible y registra cambios de estado del jugador y un objetivo.',
+    z.object({ targetName: z.string().min(1).max(80).default('Weakest Dummy'),
+      countdownSeconds: z.number().int().min(0).max(30).default(10),
+      durationSeconds: z.number().int().min(5).max(120).default(30),
+      sampleMs: z.number().int().min(100).max(1000).default(200) }), 'monitor_start');
+  registerRemote(server, 'monitor_status', 'Consulta la fase y el número de eventos de la supervisión.',
+    z.object({}), 'monitor_status');
+  registerRemote(server, 'monitor_read', 'Lee por páginas eventos de salud, estados y posición registrados en Roblox.',
+    z.object({ offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(200).default(100) }), 'monitor_read');
+  registerRemote(server, 'monitor_stop', 'Detiene la supervisión activa y conserva los eventos registrados.',
+    z.object({}), 'monitor_stop');
   registerRemote(server, 'execute_luau', 'Ejecuta Luau en el cliente Roblox de la sesión indicada.',
     z.object({ code: z.string().min(1).max(200000) }), 'execute_luau');
   registerRemote(server, 'search_instances', 'Busca instancias visibles para el cliente Roblox.',
@@ -149,7 +143,7 @@ const httpServer = createServer(async (req, res) => {
     if (pathname === '/ui/style.css' && req.method === 'GET') return sendAsset(res, 'text/css; charset=utf-8', uiCss);
     if (pathname === '/ui/app.js' && req.method === 'GET') return sendAsset(res, 'text/javascript; charset=utf-8', uiJs);
     if (pathname === '/health' && req.method === 'GET')
-      return sendJson(res, 200, { ok: true, version: 3, sessions: store.sessions.size });
+      return sendJson(res, 200, { ok: true, version: 4, sessions: store.sessions.size });
     if (pathname === '/api/sessions' || /^\/api\/sessions\/[a-z0-9][a-z0-9_-]{0,31}\/loader$/.test(pathname)) {
       const auth = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!secretMatches(auth, mcpToken)) return sendJson(res, 401, { error: 'Token MCP incorrecto' });
@@ -183,7 +177,7 @@ const httpServer = createServer(async (req, res) => {
         'Content-Length': Buffer.byteLength(client) });
       return res.end(client);
     }
-    const bridge = /^\/bridge\/([a-z0-9][a-z0-9_-]{0,31})\/(hello|next|result)$/.exec(pathname);
+    const bridge = /^\/bridge\/([a-z0-9][a-z0-9_-]{0,31})\/(hello|next|result|dex-source)$/.exec(pathname);
     if (bridge) {
       const session = store.get(bridge[1]);
       if (!session) return sendJson(res, 410, { error: 'Sesión cerrada o inexistente' });
@@ -195,6 +189,8 @@ const httpServer = createServer(async (req, res) => {
         return sendJson(res, 200, { ok: true, sessionId: session.id });
       }
       if (!session.info) return sendJson(res, 403, { error: 'Primero identifica el cliente con /hello' });
+      if (bridge[2] === 'dex-source' && req.method === 'GET')
+        return sendJson(res, 200, { source: dexBundle });
       if (bridge[2] === 'next' && req.method === 'GET') {
         const finish = store.poll(session, item => sendJson(res, 200, item));
         if (finish) res.on('close', () => finish({}));
@@ -213,7 +209,7 @@ const httpServer = createServer(async (req, res) => {
   }
 });
 
-httpServer.listen(port, bind, () => console.error(`IY/Dex sesiones en ${bind}:${port}`));
+httpServer.listen(port, bind, () => console.error(`Dex sesiones en ${bind}:${port}`));
 function stop() { store.shutdown(); httpServer.close(); void handler.close(); }
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

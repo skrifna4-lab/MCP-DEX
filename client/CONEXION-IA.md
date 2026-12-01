@@ -25,7 +25,7 @@ En un archivo `.mcp.json` de tu proyecto de trabajo, o en la configuración pers
 ```json
 {
   "mcpServers": {
-    "iy-dex": {
+    "dex-sessions": {
       "type": "http",
       "url": "https://<TU_DOMINIO>/mcp",
       "headers": { "Authorization": "Bearer ${ROBLOX_MCP_TOKEN}" }
@@ -43,7 +43,7 @@ Gemini CLI utiliza `mcpServers` en `settings.json`. Dex usa `httpUrl` y una cabe
 ```json
 {
   "mcpServers": {
-    "iy-dex": {
+    "dex-sessions": {
       "httpUrl": "https://<TU_DOMINIO>/mcp",
       "headers": { "Authorization": "Bearer <TU_TOKEN>" }
     },

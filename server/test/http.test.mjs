@@ -22,7 +22,7 @@ async function freePort() {
 test('MCP crea sesión, entrega Luau y recibe una respuesta aislada', { timeout: 20000 }, async () => {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const directory = mkdtempSync(join(tmpdir(), 'iy-dex-http-'));
+  const directory = mkdtempSync(join(tmpdir(), 'dex-http-'));
   const file = join(directory, 'sessions.json');
   const mcpToken = 'mcp-test-token-12345678901234567890123456789';
   const child = spawn(process.execPath, [serverPath], {
@@ -48,7 +48,7 @@ test('MCP crea sesión, entrega Luau y recibe una respuesta aislada', { timeout:
     assert.equal(ui.status, 200);
     assert.match(await ui.text(), /Conecta una sesión/);
     const uiScript = await fetch(`${base}/ui/app.js`);
-    assert.match(await uiScript.text(), /mcp_servers\.iy_dex_sessions/);
+    assert.match(await uiScript.text(), /mcp_servers\.dex_sessions/);
     assert.match(ui.headers.get('content-security-policy'), /script-src 'self'/);
     const anonymous = await fetch(`${base}/api/sessions`);
     assert.equal(anonymous.status, 401);
@@ -87,6 +87,9 @@ test('MCP crea sesión, entrega Luau y recibe una respuesta aislada', { timeout:
     assert.ok(init.result);
     const listed = await postMcp(2, 'tools/list');
     assert.ok(listed.result.tools.some(tool => tool.name === 'session_create'));
+    assert.ok(listed.result.tools.some(tool => tool.name === 'monitor_start'));
+    assert.ok(listed.result.tools.some(tool => tool.name === 'monitor_read'));
+    assert.ok(!listed.result.tools.some(tool => tool.name.startsWith('iy_')));
     const created = await postMcp(3, 'tools/call', {
       name: 'session_create', arguments: { id: 'Pepito', expectedUserId: 42 }
     });
@@ -98,6 +101,8 @@ test('MCP crea sesión, entrega Luau y recibe una respuesta aislada', { timeout:
     assert.equal(loaded.status, 200);
     const client = await loaded.text();
     assert.match(client, /local SESSION_ID = "pepito"/);
+    assert.ok(client.length < 40000, 'el cliente inicial debe ser ligero');
+    assert.doesNotMatch(client, /IY_SOURCE|Infinite Yield/);
     const clientToken = /local TOKEN = "([a-f0-9]{64})"/.exec(client)?.[1];
     assert.ok(clientToken);
     assert.equal((await fetch(`${base}/client/pepito/${'0'.repeat(64)}.lua`)).status, 404);
@@ -105,12 +110,19 @@ test('MCP crea sesión, entrega Luau y recibe una respuesta aislada', { timeout:
     const bridgeHeaders = { Authorization: `Bearer ${clientToken}`, 'Content-Type': 'application/json' };
     const beforeHello = await fetch(`${base}/bridge/pepito/next`, { headers: bridgeHeaders });
     assert.equal(beforeHello.status, 403);
+    const dexBeforeHello = await fetch(`${base}/bridge/pepito/dex-source`, { headers: bridgeHeaders });
+    assert.equal(dexBeforeHello.status, 403);
     const wrongUser = await fetch(`${base}/bridge/pepito/hello`, { method: 'POST', headers: bridgeHeaders,
       body: JSON.stringify({ username: 'wrong', userId: 43 }) });
     assert.equal(wrongUser.status, 403);
     const hello = await fetch(`${base}/bridge/pepito/hello`, { method: 'POST', headers: bridgeHeaders,
-      body: JSON.stringify({ username: 'test_user', userId: 42, placeId: 123, iyReady: true }) });
+      body: JSON.stringify({ username: 'test_user', userId: 42, placeId: 123, dexReady: false }) });
     assert.equal(hello.status, 200);
+    const dexSource = await fetch(`${base}/bridge/pepito/dex-source`, { headers: bridgeHeaders });
+    assert.equal(dexSource.status, 200);
+    const dexCode = (await dexSource.json()).source;
+    assert.match(dexCode, /EmbeddedModules/);
+    assert.match(dexCode, /DEX_MCP_API = Main/);
     const call = postMcp(4, 'tools/call', {
       name: 'execute_luau', arguments: { sessionId: 'pepito', code: 'return 7' }
     });

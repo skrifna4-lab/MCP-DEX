@@ -1,6 +1,6 @@
 ---
 name: mcp-dex
-description: Usa el MCP-DEX remoto por sesiones para generar el cargador Luau completo, conectar Roblox y operar las herramientas de Dex++ e Infinite Yield. Aplica al servidor HTTPS y a cualquier ejecutor Roblox compatible.
+description: Usa el MCP-DEX remoto por sesiones para generar el cargador Luau completo, conectar Roblox, supervisar estados y operar Dex++ bajo demanda. Aplica al servidor HTTPS y a cualquier ejecutor Roblox compatible.
 ---
 
 # MCP-DEX: operar desde una IA
@@ -17,7 +17,7 @@ MCP-DEX corre en un servidor accesible por HTTPS. La IA se conecta a `https://<T
 
 ## Trabajar con una sesión
 
-Indica siempre `sessionId` en las herramientas remotas. Usa `search_instances` y `inspect_instance` para observar, `dex_load` y `dex_view` para Dex++, e `iy_list_commands` antes de ejecutar comandos de Infinite Yield. Si el usuario aporta un script que quiere probar, pide el **código Luau completo** si falta; `execute_luau` recibe el código y no necesita una contraseña en el argumento.
+Indica siempre `sessionId` en las herramientas remotas. Usa `search_instances` y `inspect_instance` para observar, y `dex_load` y `dex_view` para abrir Dex++ bajo demanda. Para registrar estados, llama `monitor_start` con el nombre del objetivo, cuenta atrás y duración; consulta `monitor_status` y pagina `monitor_read`. El cliente registra salud, movimiento, estado del Humanoid y banderas de control. Si el usuario aporta un script que quiere probar, pide el **código Luau completo** si falta; `execute_luau` recibe el código y no necesita una contraseña en el argumento.
 
 La conexión persiste mientras el cliente Luau está activo. Si la sesión se desconecta, comprueba el botón dentro de Roblox, el ejecutor y la URL HTTPS. Si el usuario cambió de juego o cerró Roblox, espera una nueva conexión. `session_close` revoca el cargador y las credenciales de esa sesión.
 

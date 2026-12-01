@@ -91,8 +91,7 @@ export class SessionStore {
     session.info = {
       username: String(info?.username ?? '').slice(0, 64), userId: Number(info?.userId) || null,
       placeId: Number(info?.placeId) || null, jobId: String(info?.jobId ?? '').slice(0, 128),
-      iyReady: Boolean(info?.iyReady), dexReady: Boolean(info?.dexReady),
-      iyError: info?.iyError ? String(info.iyError).slice(0, 500) : null
+      dexReady: Boolean(info?.dexReady)
     };
     this.touch(session);
   }

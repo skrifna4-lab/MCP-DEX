@@ -5,7 +5,7 @@ const aiConfig = `[mcp_servers.executor_local]
 command = "python"
 args = ["<RUTA_ABSOLUTA_MCP_XENO>/server/mcp_server.py"]
 
-[mcp_servers.iy_dex_sessions]
+[mcp_servers.dex_sessions]
 url = "${location.origin}/mcp"
 bearer_token_env_var = "ROBLOX_MCP_TOKEN"`;
 $('ai-config').textContent = aiConfig;

@@ -41,7 +41,7 @@ test('las operaciones de una sesión no llegan a otra', async () => {
 });
 
 test('las sesiones sobreviven a un reinicio sin compartir colas', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'iy-dex-test-'));
+  const directory = mkdtempSync(join(tmpdir(), 'dex-test-'));
   const file = join(directory, 'sessions.json');
   try {
     const first = new SessionStore({ file, publicUrl: 'https://roblox.example.test' });

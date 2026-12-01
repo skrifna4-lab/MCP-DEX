@@ -1,19 +1,19 @@
--- Cliente Roblox por sesión para IY + Dex MCP. Generado por el servidor.
+-- Cliente Roblox por sesión para Dex MCP. Generado por el servidor.
 -- Ejecutar una vez en el cliente Roblox con un ejecutor que tenga request y loadstring.
 local BASE_URL = __BRIDGE_URL__
 local TOKEN = __BRIDGE_TOKEN__
 local SESSION_ID = __SESSION_ID__
-local IY_SOURCE = __IY_SOURCE__
-local DEX_SOURCE = __DEX_SOURCE__
 
 local sharedEnv = (getgenv and getgenv()) or _G
-if sharedEnv.IY_DEX_MCP_STATE then
-    local previous = sharedEnv.IY_DEX_MCP_STATE
+local previous = sharedEnv.DEX_MCP_STATE or sharedEnv.IY_DEX_MCP_STATE
+if previous then
     if type(previous.stop) == "function" then previous.stop() else previous.running = false end
+    if previous.monitor and type(previous.monitor.stop) == "function" then previous.monitor.stop() end
     if previous.gui then pcall(function() previous.gui:Destroy() end) end
 end
 local state = {running = false, connected = false, generation = 0, sessionId = SESSION_ID}
-sharedEnv.IY_DEX_MCP_STATE = state
+sharedEnv.IY_DEX_MCP_STATE = nil
+sharedEnv.DEX_MCP_STATE = state
 
 local HttpService = game:GetService("HttpService")
 local requestFn = request or http_request or (syn and syn.request) or (http and http.request) or (fluxus and fluxus.request)
@@ -89,6 +89,18 @@ local function createConnectionPanel()
     button.MouseButton1Click:Connect(function()
         if state.running then state.stop() else state.start() end
     end)
+    local monitorLabel = Instance.new("TextLabel")
+    monitorLabel.Name = "Supervision"
+    monitorLabel.AnchorPoint = Vector2.new(1, 0)
+    monitorLabel.Position = UDim2.new(1, -12, 0, 96)
+    monitorLabel.Size = UDim2.fromOffset(210, 34)
+    monitorLabel.BackgroundColor3 = Color3.fromRGB(45, 33, 47)
+    monitorLabel.TextColor3 = Color3.new(1, 1, 1)
+    monitorLabel.Font = Enum.Font.GothamBold
+    monitorLabel.TextSize = 13
+    monitorLabel.Visible = false
+    monitorLabel.Parent = gui
+    state.monitorLabel = monitorLabel
     setStatus("Preparando")
 end
 
@@ -183,32 +195,132 @@ local function requireDex()
     return dex.Apps.Explorer
 end
 
-local iyOk, iyError = pcall(function()
-    local chunk, compileError = loadstring(IY_SOURCE)
-    if not chunk then error(compileError) end
-    chunk()
-end)
-if not iyOk then warn("IY MCP: error al cargar Infinite Yield: " .. tostring(iyError)) end
-
 local operations = {}
 operations.status = function()
     local player = game:GetService("Players").LocalPlayer
     return {sessionId = SESSION_ID, placeId = game.PlaceId, jobId = game.JobId,
         username = player and player.Name or nil, userId = player and player.UserId or nil,
-        iyReady = sharedEnv.IY_MCP_API ~= nil,
-        dexReady = sharedEnv.DEX_MCP_API ~= nil, iyError = not iyOk and tostring(iyError) or nil}
+        dexReady = sharedEnv.DEX_MCP_API ~= nil}
 end
-operations.iy_list = function(a)
-    if not sharedEnv.IY_MCP_API then error("Infinite Yield no expuso su API; inicia en un cliente nuevo") end
-    return sharedEnv.IY_MCP_API.list(a.query, a.offset, a.limit)
+
+local monitor = {phase = "idle", events = {}, generation = 0, targetName = nil}
+state.monitor = monitor
+local flags = {"Slowed", "Freeze", "ForceField", "NoBlock", "NoJump", "StopRunning",
+    "ComboStun", "Ragdoll", "RagdollSim", "NoRotate", "RootAnchor", "CanWalk"}
+local function monitorLabel(message)
+    if state.monitorLabel then
+        state.monitorLabel.Text = message
+        state.monitorLabel.Visible = message ~= nil
+    end
 end
-operations.iy_run = function(a)
-    if not sharedEnv.IY_MCP_API then error("Infinite Yield no está disponible") end
-    return sharedEnv.IY_MCP_API.queue(a.command)
+local function monitorEvent(who, key, value)
+    if #monitor.events >= 1500 then monitor.truncated = true return end
+    monitor.events[#monitor.events + 1] = {t = math.floor((os.clock() - monitor.startedAt) * 10 + 0.5) / 10,
+        who = who, key = key, value = value}
 end
-operations.iy_run_sync = function(a)
-    if not sharedEnv.IY_MCP_API then error("Infinite Yield no está disponible") end
-    return serialize(sharedEnv.IY_MCP_API.single(a.name, a.args))
+local function flagValue(model, name)
+    local attr = model:GetAttribute(name)
+    if attr ~= nil then return serialize(attr) end
+    local obj = model:FindFirstChild(name, true)
+    if obj and obj:IsA("ValueBase") then return serialize(obj.Value) end
+    return obj and true or "absent"
+end
+local function monitorModel(who, model, previous, positions)
+    local current = {exists = model ~= nil}
+    if model then
+        local hum = model:FindFirstChildOfClass("Humanoid")
+        local root = model:FindFirstChild("HumanoidRootPart")
+        if hum then
+            current.Health = math.floor(hum.Health * 10 + 0.5) / 10
+            current.MaxHealth = hum.MaxHealth
+            current.WalkSpeed = hum.WalkSpeed
+            current.JumpPower = hum.JumpPower
+            current.AutoRotate = hum.AutoRotate
+            current.PlatformStand = hum.PlatformStand
+            current.HumanoidState = hum:GetState().Name
+        end
+        if root then current.RootAnchored = root.Anchored end
+        for _, name in ipairs(flags) do current[name] = flagValue(model, name) end
+        if root and (not positions[who] or (root.Position - positions[who]).Magnitude >= 1) then
+            local p = root.Position
+            monitorEvent(who, "position", {x = math.floor(p.X * 10 + 0.5) / 10,
+                y = math.floor(p.Y * 10 + 0.5) / 10, z = math.floor(p.Z * 10 + 0.5) / 10})
+            positions[who] = p
+        end
+    end
+    for key, value in pairs(current) do
+        local id = who .. "." .. key
+        if previous[id] ~= value then monitorEvent(who, key, value); previous[id] = value end
+    end
+end
+function monitor.stop()
+    monitor.generation += 1
+    monitor.phase = "stopped"
+    monitor.finishedAt = os.time()
+    monitorLabel("Supervisión detenida")
+end
+operations.monitor_start = function(a)
+    monitor.generation += 1
+    local generation = monitor.generation
+    monitor.phase = "countdown"
+    monitor.events = {}
+    monitor.truncated = false
+    monitor.targetName = tostring(a.targetName or "Weakest Dummy")
+    monitor.durationSeconds = math.clamp(tonumber(a.durationSeconds) or 30, 5, 120)
+    monitor.countdownSeconds = math.clamp(tonumber(a.countdownSeconds) or 10, 0, 30)
+    monitor.sampleMs = math.clamp(tonumber(a.sampleMs) or 200, 100, 1000)
+    monitor.startedAt = nil
+    monitor.finishedAt = nil
+    local duration, countdown, sampleMs = monitor.durationSeconds, monitor.countdownSeconds, monitor.sampleMs
+    task.spawn(function()
+        for remaining = countdown, 1, -1 do
+            if monitor.generation ~= generation then return end
+            monitorLabel("Grabación en " .. remaining .. " s")
+            task.wait(1)
+        end
+        if monitor.generation ~= generation then return end
+        monitor.phase = "recording"
+        monitor.startedAt = os.clock()
+        local previous, positions = {}, {}
+        local steps = math.ceil(duration * 1000 / sampleMs)
+        for step = 1, steps do
+            if monitor.generation ~= generation then return end
+            local remaining = math.max(0, duration - (os.clock() - monitor.startedAt))
+            if step == 1 or step % math.max(1, math.floor(1000 / sampleMs)) == 0 then
+                monitorLabel("● Grabando estados: " .. math.ceil(remaining) .. " s")
+            end
+            local live = workspace:FindFirstChild("Live")
+            monitorModel("player", game:GetService("Players").LocalPlayer.Character, previous, positions)
+            monitorModel("dummy", live and live:FindFirstChild(monitor.targetName), previous, positions)
+            task.wait(sampleMs / 1000)
+        end
+        if monitor.generation ~= generation then return end
+        monitor.phase = "done"
+        monitor.finishedAt = os.time()
+        monitorLabel("✓ Grabación lista: " .. #monitor.events .. " eventos")
+    end)
+    return {phase = monitor.phase, targetName = monitor.targetName,
+        countdownSeconds = countdown, durationSeconds = duration, sampleMs = sampleMs}
+end
+operations.monitor_status = function()
+    return {phase = monitor.phase, targetName = monitor.targetName,
+        countdownSeconds = monitor.countdownSeconds, durationSeconds = monitor.durationSeconds,
+        eventCount = #monitor.events, truncated = monitor.truncated,
+        startedAt = monitor.startedAt, finishedAt = monitor.finishedAt}
+end
+operations.monitor_read = function(a)
+    local offset = math.max(0, math.floor(tonumber(a.offset) or 0))
+    local limit = math.clamp(math.floor(tonumber(a.limit) or 100), 1, 200)
+    local events = {}
+    for index = offset + 1, math.min(#monitor.events, offset + limit) do
+        events[#events + 1] = monitor.events[index]
+    end
+    return {phase = monitor.phase, total = #monitor.events, offset = offset,
+        events = events, truncated = monitor.truncated}
+end
+operations.monitor_stop = function()
+    monitor.stop()
+    return operations.monitor_status()
 end
 operations.execute_luau = function(a)
     local chunk, compileError = loadstring(a.code)
@@ -282,7 +394,9 @@ operations.set_attribute = function(a)
 end
 operations.dex_load = function()
     if sharedEnv.DEX_MCP_API then return {loaded = true, alreadyLoaded = true} end
-    local chunk, compileError = loadstring(DEX_SOURCE)
+    local source = httpJson("GET", "/bridge/" .. SESSION_ID .. "/dex-source").source
+    if type(source) ~= "string" then error("El servidor no devolvió el código Dex++") end
+    local chunk, compileError = loadstring(source)
     if not chunk then error("Dex++ no compiló: " .. tostring(compileError)) end
     chunk()
     return {loaded = sharedEnv.DEX_MCP_API ~= nil}
@@ -322,7 +436,7 @@ local function work(item)
     end)
     local report = {id = item.id, ok = ok, result = ok and result or nil, error = not ok and tostring(err) or nil}
     local sent, sendError = pcall(httpJson, "POST", "/bridge/" .. SESSION_ID .. "/result", report)
-    if not sent then warn("IY MCP: no se pudo enviar resultado: " .. tostring(sendError)) end
+    if not sent then warn("Dex MCP: no se pudo enviar resultado: " .. tostring(sendError)) end
 end
 
 local function connectionLoop(generation)
@@ -360,12 +474,12 @@ local function connectionLoop(generation)
             local err = tostring(item)
             state.connected = false
             if err:find("HTTP 401", 1, true) or err:find("HTTP 410", 1, true) then
-                warn("IY MCP: sesión cerrada o credencial inválida: " .. SESSION_ID)
+                warn("Dex MCP: sesión cerrada o credencial inválida: " .. SESSION_ID)
                 finalStatus = "Sesión inválida"
                 break
             end
             setStatus("Reintentando")
-            warn("IY MCP: reintentando conexión en " .. tostring(retryDelay) .. " s: " .. err)
+            warn("Dex MCP: reintentando conexión en " .. tostring(retryDelay) .. " s: " .. err)
             task.wait(retryDelay)
             retryDelay = math.min(15, retryDelay * 2)
         end

@@ -3,6 +3,7 @@ private/
 config.json
 roblox_client.lua
 client_bundle.lua
+dex_bundle.lua
 link_comando.txt
 tunnel.yml
 *.log
